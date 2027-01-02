@@ -1,0 +1,6 @@
+/target/
+/dist/
+/app/
+*.obj
+*.pdb
+Vespera-*-windows-x64.zip

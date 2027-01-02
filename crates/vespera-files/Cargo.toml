@@ -1,0 +1,24 @@
+[package]
+name = "vespera-files"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Native multi-tab Windows file explorer with NTFS compression and duplicate finder for Vespera"
+
+[lib]
+path = "src/lib.rs"
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+smooth-core.workspace = true
+smooth-platform.workspace = true
+windows.workspace = true
+windows-core.workspace = true
+windows-numerics.workspace = true
+
+[lints]
+workspace = true

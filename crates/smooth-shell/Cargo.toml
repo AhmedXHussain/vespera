@@ -1,0 +1,25 @@
+[package]
+name = "smooth-shell"
+description = "Vespera Shell: a floating bar of glass islands and a pill for Windows 11"
+repository.workspace = true
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[lib]
+path = "src/lib.rs"
+
+[dependencies]
+smooth-core.workspace = true
+smooth-motion.workspace = true
+smooth-compose.workspace = true
+smooth-platform.workspace = true
+serde_json.workspace = true
+windows.workspace = true
+windows-core.workspace = true
+windows-numerics.workspace = true
+
+[lints]
+workspace = true

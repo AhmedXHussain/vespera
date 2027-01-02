@@ -1,0 +1,109 @@
+name: Vespera Windows CI
+on:
+  push:
+    branches: ['main']
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: vespera-ci-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build-and-test:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Validate PowerShell scripts syntax
+        shell: pwsh
+        run: |
+          $scripts = @('setup.ps1', 'uninstall.ps1', 'tools/vespera/build-release.ps1')
+          foreach ($s in $scripts) {
+            $tokens = $null
+            $errs = $null
+            [void][System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path $s).Path, [ref]$tokens, [ref]$errs)
+            if ($errs.Count -gt 0) {
+              $errs | ForEach-Object { Write-Error "$s`: $($_.Message)" }
+              throw "PowerShell syntax error in $s"
+            }
+          }
+          Write-Host "Validated PowerShell syntax for $($scripts -join ', ')"
+      - name: Workspace clippy lints
+        shell: pwsh
+        run: cargo clippy --workspace --all-targets -- -D warnings
+      - name: Workspace tests (unified Vespera workspace)
+        shell: pwsh
+        run: cargo test --workspace
+      - name: Build static-CRT Release binaries (3-pass SHA-256 pinned)
+        shell: pwsh
+        run: ./tools/vespera/build-release.ps1
+      - name: Package Vespera binaries and SHA256SUMS.txt
+        shell: pwsh
+        run: |
+          $pkgDir = "$env:GITHUB_WORKSPACE/target/ci-package"
+          $out = "$pkgDir/Vespera"
+          New-Item -ItemType Directory -Path $out -Force | Out-Null
+          $map = @(
+            @{ src = 'Vespera.exe'; dst = 'Vespera.exe' },
+            @{ src = 'litewall_lock_tap.dll'; dst = 'Vespera.LockTap.dll' },
+            @{ src = 'litewall-lock-svc.exe'; dst = 'Vespera.LockSvc.exe' }
+          )
+          foreach ($entry in $map) {
+            $src = Join-Path 'target/release' $entry.src
+            if (-not (Test-Path $src)) {
+              Write-Host "Available target/release binaries:"
+              Get-ChildItem target/release -File | Where-Object { $_.Extension -in '.exe','.dll' } | Select-Object Name, Length
+              throw "Missing expected binary: $($entry.src)"
+            }
+            Copy-Item $src (Join-Path $out $entry.dst) -Force
+          }
+          $docs = @(
+            'LICENSE',
+            'NOTICE',
+            'README.md',
+            'packaging/rust/RUST_THIRD_PARTY_NOTICES.md',
+            'packaging/rust/THIRD_PARTY_NOTICES.md',
+            'crates/smooth-shapes/LICENSE-MIT',
+            'crates/smooth-shapes/LICENSE-APACHE'
+          )
+          foreach ($d in $docs) {
+            Copy-Item $d (Join-Path $out (Split-Path -Leaf $d)) -Force
+          }
+          $cargoToml = Get-Content -Raw 'Cargo.toml'
+          if ($cargoToml -notmatch '(?m)^version\s*=\s*"([^"]+)"') {
+            throw 'Could not parse [workspace.package].version from Cargo.toml'
+          }
+          $ver = $Matches[1]
+          $commit = (git rev-parse HEAD).Trim()
+          $identity = @{
+            product = 'Vespera'
+            version = $ver
+            commit = $commit
+            channel = 'release'
+            architecture = 'x64'
+            generated_utc = (Get-Date).ToUniversalTime().ToString('o')
+          } | ConvertTo-Json
+          [System.IO.File]::WriteAllText((Join-Path $out 'build-identity.json'), $identity, [System.Text.UTF8Encoding]::new($false))
+          $zipPath = "$pkgDir/Vespera-windows-x64.zip"
+          Compress-Archive -Path "$out\*" -DestinationPath $zipPath -Force
+          $lines = @(
+            "$((Get-FileHash -LiteralPath $zipPath -Algorithm SHA256).Hash.ToLowerInvariant())  Vespera-windows-x64.zip",
+            "$((Get-FileHash -LiteralPath (Join-Path $out 'Vespera.exe') -Algorithm SHA256).Hash.ToLowerInvariant())  Vespera.exe",
+            "$((Get-FileHash -LiteralPath (Join-Path $out 'Vespera.LockSvc.exe') -Algorithm SHA256).Hash.ToLowerInvariant())  Vespera.LockSvc.exe",
+            "$((Get-FileHash -LiteralPath (Join-Path $out 'Vespera.LockTap.dll') -Algorithm SHA256).Hash.ToLowerInvariant())  Vespera.LockTap.dll"
+          )
+          [System.IO.File]::WriteAllText("$pkgDir/SHA256SUMS.txt", ($lines -join "`n") + "`n", [System.Text.UTF8Encoding]::new($false))
+          Write-Host "Packaged Vespera-windows-x64.zip (v$ver) and SHA256SUMS.txt"
+      - uses: actions/upload-artifact@v7
+        if: success()
+        with:
+          name: vespera-package
+          if-no-files-found: error
+          path: |
+            target/ci-package/Vespera-windows-x64.zip
+            target/ci-package/SHA256SUMS.txt
+            target/ci-package/Vespera/build-identity.json

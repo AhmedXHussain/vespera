@@ -1,0 +1,23 @@
+[package]
+name = "litewall-core"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Core configuration, scheduling, widget catalog, and layout logic for Vespera"
+
+[lib]
+path = "src/lib.rs"
+
+[features]
+default = []
+windows-errors = ["dep:windows-core"]
+
+[dependencies.windows-core]
+version = "0.62.2"
+optional = true
+
+[lints]
+workspace = true

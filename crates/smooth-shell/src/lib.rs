@@ -1,0 +1,242 @@
+mod acts;
+mod app;
+mod ask;
+mod clips;
+mod desktop;
+mod drop;
+mod guard;
+mod icons;
+mod input;
+mod install;
+mod jobs;
+mod layout;
+mod overlay;
+mod pick;
+mod render;
+mod search;
+mod settings_win;
+mod start;
+mod state;
+mod surface;
+mod take;
+mod ui;
+mod uia;
+mod update;
+mod views;
+mod win;
+
+pub use desktop::set_engine_bridge;
+
+use smooth_platform::{taskbar, util};
+use std::time::{Duration, Instant};
+use windows::Win32::System::Console::{AttachConsole, ATTACH_PARENT_PROCESS};
+use windows::Win32::UI::HiDpi::*;
+
+const HELP: &str = "Vespera [option]
+  (nothing)         start unified Vespera desktop suite, or open Settings if already running
+  --autostart       start quietly at login (exit silently if already running)
+  --background      same as --autostart
+  --files [path]    open Vespera Files
+  --settings        open Vespera Settings (the single configuration UI)
+  --status          print live Engine status JSON
+  --pause / --resume / --stop / --restore
+  --cache-30fps <video>  create 30 FPS NVDEC cached copy
+  --try             start beside the Windows taskbar: nothing is hidden, no keys are taken
+  --quit            end the running copy
+  --install         copy to your programs, with a shortcut
+  --uninstall       remove that copy
+  --version";
+
+/// How long to wait for Explorer where there is nothing else to do.
+const PATIENCE: Duration = Duration::from_secs(2);
+
+pub fn restore_taskbar() {
+    guard::give_back();
+}
+
+pub fn open_settings(desktop_page: bool) -> bool {
+    win::call(if desktop_page {
+        win::Call::ShowDesktop
+    } else {
+        win::Call::Show
+    })
+    .is_some()
+}
+
+pub fn quit_running() -> bool {
+    if let Some(pid) = win::call(win::Call::Quit) {
+        guard::ended(pid, Duration::from_secs(10));
+        return true;
+    }
+    false
+}
+
+pub fn run_shell_cli(args: Vec<String>) {
+    let arg = |i: usize| args.get(i).map_or("", |s| s.as_str());
+    let first = arg(0);
+    if matches!(first, "--render" | "--help" | "-h" | "/?" | "--version") {
+        let _ = unsafe { AttachConsole(ATTACH_PARENT_PROCESS) };
+    }
+    let end = |r: windows::core::Result<()>| {
+        if let Err(e) = r {
+            install::failed(&e);
+            std::process::exit(1);
+        }
+    };
+    let _ = unsafe { SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2) };
+    smooth_core::i18n::set_language(util::system_look().language);
+    match first {
+        "" | "--try" | "--autostart" | "--background" => match parse_run_args(&args) {
+            Some(opts) => run_with_hooks(opts, || {}, || {}),
+            None => {
+                let bad = args
+                    .iter()
+                    .find(|a| !matches!(a.as_str(), "--try" | "--autostart" | "--background"))
+                    .map_or("", String::as_str);
+                eprintln!("unknown option: {bad}\n{HELP}");
+                std::process::exit(2);
+            }
+        },
+        "--render" => {
+            if let Err(e) = render::run(&args[1..]) {
+                eprintln!("{e}");
+                std::process::exit(1);
+            }
+        }
+        "--guard" => guard::detach(arg(1).parse().unwrap_or(0)),
+        "--watch" => guard::watch(arg(1).parse().unwrap_or(0)),
+        "--handover" => update::hand_over(arg(1).parse().unwrap_or(0), arg(2), &args[3.min(args.len())..]),
+        "--restore" => guard::give_back(),
+        "--quit" => {
+            quit_running();
+        }
+        "--install" => end(install::install()),
+        "--uninstall" => end(install::uninstall()),
+        "--claude-statusline" => install::claude_line(),
+        "--version" => println!("{} {}", smooth_core::APP, env!("CARGO_PKG_VERSION")),
+        "--help" | "-h" | "/?" => println!("{HELP}"),
+        other => {
+            eprintln!("unknown option: {other}\n{HELP}");
+            std::process::exit(2);
+        }
+    }
+}
+
+pub fn run_unified_shell(
+    args: Vec<String>,
+    on_start: impl FnOnce() + Send + 'static,
+    on_exit: impl FnOnce(),
+) {
+    let _ = unsafe { SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2) };
+    smooth_core::i18n::set_language(util::system_look().language);
+    match parse_run_args(&args) {
+        Some(opts) => run_with_hooks(opts, on_start, on_exit),
+        None => {
+            let bad = args
+                .iter()
+                .find(|a| !matches!(a.as_str(), "--try" | "--autostart" | "--background"))
+                .map_or("", String::as_str);
+            eprintln!("unknown option: {bad}\n{HELP}");
+            std::process::exit(2);
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct RunArgs {
+    trial: bool,
+    background: bool,
+}
+
+fn parse_run_args(args: &[String]) -> Option<RunArgs> {
+    let mut out = RunArgs { trial: false, background: false };
+    for a in args {
+        match a.as_str() {
+            "--try" => out.trial = true,
+            "--autostart" | "--background" => out.background = true,
+            _ => return None,
+        }
+    }
+    Some(out)
+}
+
+fn run_with_hooks(
+    opts: RunArgs,
+    on_start: impl FnOnce() + Send + 'static,
+    on_exit: impl FnOnce(),
+) {
+    if opts.background {
+        if !guard::alone() {
+            return;
+        }
+    } else {
+        let since = Instant::now();
+        while !guard::alone() {
+            // One that is about to end no longer answers. Then this one takes its place.
+            if win::call(win::Call::Show).is_some() || since.elapsed() > Duration::from_secs(5) {
+                return;
+            }
+            std::thread::sleep(Duration::from_millis(50));
+        }
+    }
+    let var = |primary: &str, fallback: &str| std::env::var(primary).ok().or_else(|| std::env::var(fallback).ok());
+    let screens = var("VESPERA_SCREEN", "SMOOTH_SCREEN")
+        .map_or(0, |s| s.split(',').filter_map(|n| n.trim().parse::<u32>().ok()).filter(|n| *n < 32).fold(0, |bits, n| bits | 1 << n));
+    let how = app::Run { trial: opts.trial, hands_off: var("VESPERA_TEST", "SMOOTH_TEST").is_some(), screens };
+    if !opts.trial {
+        // A copy that did not end properly may have left the taskbar hidden.
+        taskbar::give_back(PATIENCE);
+        guard::start();
+        if !how.hands_off {
+            install::mend_autostart();
+        }
+    }
+    let before = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |p| {
+        let text = format!("{} {}\n{p}\n{}\n", smooth_core::APP, env!("CARGO_PKG_VERSION"), std::backtrace::Backtrace::force_capture());
+        let _ = std::fs::write(util::data_dir().join("crash.txt"), text);
+        before(p);
+        panicked()
+    }));
+    on_start();
+    let res = app::start(how);
+    on_exit();
+    if let Err(e) = res {
+        taskbar::give_back(PATIENCE);
+        install::failed(&e);
+        std::process::exit(1);
+    }
+}
+
+/// Ends what cannot go on, without going back up the stack: the code for that would be a third of the program.
+fn panicked() -> ! {
+    // Only hard-exit known shell worker threads; let engine threads unwind cleanly.
+    let is_engine = std::thread::current()
+        .name()
+        .is_some_and(|n| n.starts_with("vespera-engine"));
+    if !is_engine && std::thread::current().name().is_some_and(|n| n != "main") {
+        util::end_thread();
+    }
+    if is_engine {
+        util::end_process(guard::PANIC);
+    }
+    smooth_core::store::finish_writing();
+    taskbar::give_back(PATIENCE);
+    util::end_process(guard::PANIC)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{parse_run_args, RunArgs};
+
+    #[test]
+    fn autostart_and_background_flags_parse_cleanly() {
+        let s = |v: &[&str]| v.iter().map(|x| (*x).to_string()).collect::<Vec<_>>();
+        assert_eq!(parse_run_args(&s(&[])), Some(RunArgs { trial: false, background: false }));
+        assert_eq!(parse_run_args(&s(&["--autostart"])), Some(RunArgs { trial: false, background: true }));
+        assert_eq!(parse_run_args(&s(&["--background"])), Some(RunArgs { trial: false, background: true }));
+        assert_eq!(parse_run_args(&s(&["--try"])), Some(RunArgs { trial: true, background: false }));
+        assert_eq!(parse_run_args(&s(&["--autostart", "--try"])), Some(RunArgs { trial: true, background: true }));
+        assert_eq!(parse_run_args(&s(&["--autostart", "--unknown"])), None);
+    }
+}
