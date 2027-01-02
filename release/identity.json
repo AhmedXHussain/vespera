@@ -1,0 +1,10 @@
+{
+  "author": "Vespera Contributors",
+  "copyright": "Copyright (c) 2026 Vespera Contributors (GPL-3.0-only)",
+  "repository": "https://github.com/AhmedXHussain/vespera",
+  "support_url": "https://github.com/AhmedXHussain/vespera/issues",
+  "update_url": "https://api.github.com/repos/AhmedXHussain/vespera/releases/latest",
+  "license_file": "LICENSE",
+  "source_publication_approved": true,
+  "accept_source_contributions": true
+}

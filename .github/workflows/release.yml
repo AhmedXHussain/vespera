@@ -1,0 +1,78 @@
+name: Vespera Release
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag to publish (e.g. v1.0.0)'
+        required: true
+        type: string
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Workspace clippy lints
+        shell: pwsh
+        run: cargo clippy --workspace --all-targets -- -D warnings
+      - name: Workspace tests
+        shell: pwsh
+        run: cargo test --workspace
+      - name: Build static-CRT Release binaries (3-pass SHA-256 pinned)
+        shell: pwsh
+        run: ./tools/vespera/build-release.ps1
+      - name: Package release archive and checksums
+        shell: pwsh
+        run: |
+          $tag = if ('${{ github.event_name }}' -eq 'workflow_dispatch') { '${{ inputs.tag }}' } else { '${{ github.ref_name }}' }
+          $ver = $tag.TrimStart('v')
+          $pkgDir = "$env:GITHUB_WORKSPACE/target/release-package"
+          $out = "$pkgDir/Vespera"
+          New-Item -ItemType Directory -Path $out -Force | Out-Null
+          Copy-Item 'target/release/Vespera.exe' (Join-Path $out 'Vespera.exe') -Force
+          Copy-Item 'target/release/litewall-lock-svc.exe' (Join-Path $out 'Vespera.LockSvc.exe') -Force
+          Copy-Item 'target/release/litewall_lock_tap.dll' (Join-Path $out 'Vespera.LockTap.dll') -Force
+          Copy-Item 'LICENSE','README.md' $out -Force
+          $commit = (git rev-parse HEAD).Trim()
+          $identity = @{
+            product = 'Vespera'
+            version = $ver
+            commit = $commit
+            channel = 'release'
+            architecture = 'x64'
+            generated_utc = (Get-Date).ToUniversalTime().ToString('o')
+          } | ConvertTo-Json
+          [System.IO.File]::WriteAllText((Join-Path $out 'build-identity.json'), $identity, [System.Text.UTF8Encoding]::new($false))
+          $zipPath = "$pkgDir/Vespera-windows-x64.zip"
+          Compress-Archive -Path "$out\*" -DestinationPath $zipPath -Force
+          $lines = @(
+            "$((Get-FileHash -LiteralPath $zipPath -Algorithm SHA256).Hash.ToLowerInvariant())  Vespera-windows-x64.zip",
+            "$((Get-FileHash -LiteralPath (Join-Path $out 'Vespera.exe') -Algorithm SHA256).Hash.ToLowerInvariant())  Vespera.exe",
+            "$((Get-FileHash -LiteralPath (Join-Path $out 'Vespera.LockSvc.exe') -Algorithm SHA256).Hash.ToLowerInvariant())  Vespera.LockSvc.exe",
+            "$((Get-FileHash -LiteralPath (Join-Path $out 'Vespera.LockTap.dll') -Algorithm SHA256).Hash.ToLowerInvariant())  Vespera.LockTap.dll"
+          )
+          [System.IO.File]::WriteAllText("$pkgDir/SHA256SUMS.txt", ($lines -join "`n") + "`n", [System.Text.UTF8Encoding]::new($false))
+          "RELEASE_TAG=$tag" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+      - name: Publish GitHub Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = $env:RELEASE_TAG
+          $files = @(
+            'target/release-package/Vespera-windows-x64.zip',
+            'target/release-package/SHA256SUMS.txt'
+          )
+          $exists = gh release view $tag 2>$null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $tag @files --clobber
+          } else {
+            gh release create $tag @files --title "Vespera $tag" --generate-notes
+          }

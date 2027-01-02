@@ -1,0 +1,15 @@
+/target/
+/dist/
+/video_studio/
+*.obj
+*.pdb
+Vespera-*-Setup.exe
+Vespera-*-Setup.exe.json
+Vespera-*-Setup.rar
+Vespera-*-windows-x64.zip
+Vespera-*-Launch-Promo-*.mp4
+!docs/media/*.mp4
+/linux/target/
+/linux/dist/
+
+/app/
