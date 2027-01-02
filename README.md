@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/social-preview.png" width="860" alt="Vespera - Pure-Rust Windows 10/11 desktop environment" />
+  <img src="assets/demo.gif" width="860" alt="Vespera desktop environment promo demo" />
 </p>
 
 <h1 align="center">Vespera</h1>
