@@ -1,0 +1,31 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.6.0.schema.json
+
+PackageIdentifier: AhmedXHussain.Vespera
+PackageVersion: 1.0.0
+PackageLocale: en-US
+Publisher: Ahmed Hussain
+PublisherUrl: https://github.com/AhmedXHussain
+PublisherSupportUrl: https://github.com/AhmedXHussain/vespera/issues
+PackageName: Vespera
+PackageUrl: https://github.com/AhmedXHussain/vespera
+License: GPL-3.0-only
+LicenseUrl: https://github.com/AhmedXHussain/vespera/blob/main/LICENSE
+ShortDescription: Pure-Rust Windows 10/11 desktop environment with live wallpapers, floating glass shell, radial hubs, widgets, and native file manager.
+Description: |-
+  Vespera is a pure-Rust Windows 10/11 desktop environment built on Direct3D 11, Media Foundation, DirectComposition, Direct2D, and WASAPI. It runs in a single static-CRT executable without bundling C++ runtime DLLs or modifying explorer.exe.
+
+  Includes a live wallpaper engine (0.00% VideoDecode GPU CPU decode default), floating liquid-glass shell with 16 modular bar islands, 58 adaptive desktop widgets, 10 sculpted radial hub styles, 10 zero-GPU app opening choreographies, a standalone native Settings window, Vespera Files with transparent NTFS folder compression and a 3-stage SHA-256 duplicate finder, S.M.A.R.T. drive health, a 4-category updater, AI usage monitors, GitHub contributions, and on-device Windows OCR.
+Moniker: vespera
+Tags:
+- desktop
+- desktop-customization
+- directcomposition
+- file-manager
+- live-wallpaper
+- rust
+- taskbar
+- widgets
+- windows-11
+ReleaseNotesUrl: https://github.com/AhmedXHussain/vespera/releases/tag/v1.0.0
+ManifestType: defaultLocale
+ManifestVersion: 1.6.0

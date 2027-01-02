@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/branding.png" width="96" alt="Vespera logo" />
+  <img src="assets/social-preview.png" width="860" alt="Vespera - Pure-Rust Windows 10/11 desktop environment" />
 </p>
 
 <h1 align="center">Vespera</h1>
@@ -11,6 +11,8 @@
 <p align="center">
   <a href="https://github.com/AhmedXHussain/vespera/actions/workflows/ci.yml"><img src="https://github.com/AhmedXHussain/vespera/actions/workflows/ci.yml/badge.svg" alt="Windows CI" /></a>
   <a href="https://github.com/AhmedXHussain/vespera/releases/latest"><img src="https://img.shields.io/github/v/release/AhmedXHussain/vespera?label=release" alt="Release" /></a>
+  <a href="https://github.com/AhmedXHussain/scoop-vespera"><img src="https://img.shields.io/badge/Scoop-scoop--vespera-2C3E50" alt="Scoop Bucket" /></a>
+  <a href="https://github.com/AhmedXHussain/vespera/discussions"><img src="https://img.shields.io/github/discussions/AhmedXHussain/vespera" alt="Discussions" /></a>
   <img src="https://img.shields.io/badge/platform-Windows%2010%2F11%20x64-0078D4" alt="Windows 10/11 x64" />
   <img src="https://img.shields.io/badge/language-Pure%20Rust-DEA584" alt="Pure Rust" />
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0--only-blue" alt="GPL-3.0-only" /></a>
@@ -123,7 +125,16 @@ By default, `setup.ps1`:
 - Optionally opens a wallpaper picker dialog (pass `-Wallpaper "C:\path\to\video.mp4"` or `-SkipWallpaperPicker` to skip).
 - Registers a Start Menu shortcut and the `\Vespera Startup` per-user logon task (pass `-NoStartup` to skip).
 
-### Option 2: Build from source
+### Option 2: Install via Scoop
+
+```powershell
+scoop bucket add vespera https://github.com/AhmedXHussain/scoop-vespera
+scoop install vespera
+```
+
+A validated WinGet 1.6.0 manifest is also included under [`packaging/winget/`](packaging/winget/manifests/a/AhmedXHussain/Vespera/1.0.0/).
+
+### Option 3: Build from source
 
 Requires Rust (`https://rustup.rs`) and Visual Studio C++ Build Tools.
 
@@ -184,13 +195,14 @@ Measured on Windows 11 x64 with a 1080p live video wallpaper (`decode_mode: "cpu
 - Runs per-user with no administrator rights required for normal install or use.
 - Never replaces or patches `C:\Windows\explorer.exe` or other Windows system files.
 - Run `.\uninstall.ps1` to stop Vespera, restore the static Windows wallpaper, and remove the logon task, Start Menu shortcut, and binaries while preserving `%LOCALAPPDATA%\Vespera` (pass `-PurgeData` to delete saved settings too).
-- See [SECURITY.md](SECURITY.md) for checksum verification and vulnerability reporting.
+- See [SECURITY.md](SECURITY.md) for checksum verification and vulnerability reporting, and [CODE_SIGNING_POLICY.md](CODE_SIGNING_POLICY.md) for signing and privacy guarantees.
 
 ## Documentation & Community
 
 - [CHANGELOG.md](CHANGELOG.md) - Release history
 - [CONTRIBUTING.md](CONTRIBUTING.md) - Building, testing, and pull request guidelines
 - [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) - Community standards
+- [CODE_SIGNING_POLICY.md](CODE_SIGNING_POLICY.md) - Code signing and privacy policy
 - [SECURITY.md](SECURITY.md) - Security policy, checksum verification, and reporting
 - [NOTICE](NOTICE) - License and attribution summary
 - [packaging/rust/KNOWN_LIMITATIONS.md](packaging/rust/KNOWN_LIMITATIONS.md) - Display, codec, and OS notes
