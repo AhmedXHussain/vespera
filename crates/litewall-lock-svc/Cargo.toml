@@ -3,6 +3,10 @@ name = "litewall-lock-svc"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Optional lock screen and fast-boot helper service for Vespera"
 
 [[bin]]
 name = "litewall-lock-svc"

@@ -1,6 +1,7 @@
 [package]
 name = "smooth-core"
 description = "Configuration, layout and logic of the Vespera shell, free of OS code"
+repository.workspace = true
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -16,3 +17,6 @@ miniz_oxide.workspace = true
 
 [build-dependencies]
 miniz_oxide.workspace = true
+
+[lints]
+workspace = true

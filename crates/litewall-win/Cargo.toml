@@ -3,14 +3,18 @@ name = "litewall-win"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Windows desktop integration, widgets, radial hubs, and overlay primitives for Vespera"
 
 [lib]
 path = "src/lib.rs"
 
 [dependencies]
 litewall-core = { workspace = true, features = ["windows-errors"] }
-windows-core = "0.62.2"
-windows-numerics = "0.3.1"
+windows-core.workspace = true
+windows-numerics.workspace = true
 windows = { workspace = true, features = [
   "std",
   "Win32_System_StationsAndDesktops",

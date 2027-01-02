@@ -21,7 +21,7 @@ A clear, short description of the problem.
 - Vespera version / commit:
 - Windows version & build (e.g. Windows 11 24H2 build 26100):
 - GPU / display resolution & scaling:
-- Decode mode (`cpu` / hardware):
+- Decode mode (`cpu` / `auto`):
 
 ## Logs / Screenshots (optional)
 Paste any relevant output from `Vespera.exe --status`, Event Viewer (`Application`), or screenshots.

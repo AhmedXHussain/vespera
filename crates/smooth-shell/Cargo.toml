@@ -1,7 +1,7 @@
 [package]
 name = "smooth-shell"
 description = "Vespera Shell: a floating bar of glass islands and a pill for Windows 11"
-repository = "https://github.com/AhmedXHussain/vespera"
+repository.workspace = true
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

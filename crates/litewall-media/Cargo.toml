@@ -3,6 +3,10 @@ name = "litewall-media"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Direct3D 11, Media Foundation, and WASAPI media pipeline for Vespera"
 
 [lib]
 path = "src/lib.rs"
@@ -10,7 +14,7 @@ path = "src/lib.rs"
 [dependencies]
 litewall-core = { workspace = true, features = ["windows-errors"] }
 litewall-win = { workspace = true }
-windows-core = "0.62.2"
+windows-core.workspace = true
 windows = { workspace = true, features = [
   "std",
   "Win32_Foundation",

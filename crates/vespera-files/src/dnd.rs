@@ -690,7 +690,7 @@ mod tests {
     #[test]
     fn hdrop_pack_and_unpack_roundtrip_preserves_paths() {
         let paths = vec![
-            PathBuf::from(r"C:\Users\Ahmed\note.txt"),
+            PathBuf::from(r"C:\Users\Test\note.txt"),
             PathBuf::from(r"D:\Media\clip 01.mp4"),
         ];
         let bytes = pack_hdrop_bytes(&paths);

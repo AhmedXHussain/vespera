@@ -712,8 +712,8 @@ mod tests {
         assert!(!poster_paths_match("", r"C:\a.png"));
         assert!(!poster_paths_match(r"C:\a.png", ""));
         assert!(poster_paths_match(
-            r"\\?\C:\Users\Test\AppData\Local\LiteWallpaper\posters\beta-1.png",
-            r"c:/users/test/appdata/local/litewallpaper/posters/BETA-1.PNG"
+            r"\\?\C:\Users\Test\AppData\Local\Vespera\posters\beta-1.png",
+            r"c:/users/test/appdata/local/vespera/posters/BETA-1.PNG"
         ));
         assert!(poster_paths_match(
             r"\\?\UNC\server\share\posters\beta-1.png",

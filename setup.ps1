@@ -2,6 +2,7 @@ param(
     [string]$InstallDir = (Join-Path $env:LOCALAPPDATA 'Vespera\app'),
     [string]$Wallpaper = '',
     [switch]$FromSource,
+    [switch]$AllowUnverified,
     [switch]$SkipWallpaperPicker,
     [switch]$NoStartup,
     [switch]$NoLaunch,
@@ -10,6 +11,11 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+try {
+    [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+} catch {}
+$ProgressPreference = 'SilentlyContinue'
+
 $utf8NoBom = [System.Text.UTF8Encoding]::new($false)
 $dataDir = Join-Path $env:LOCALAPPDATA 'Vespera'
 $taskName = 'Vespera Startup'
@@ -35,7 +41,7 @@ function Test-Sha256Pins([string]$dir) {
     $exe = Join-Path $dir 'Vespera.exe'
     foreach ($p in @($tap, $svc, $exe)) {
         if (-not (Test-Path $p)) {
-            throw "Missing required binary after install: $p"
+            throw "Missing required binary: $p"
         }
     }
     $tapHash = (Get-FileHash -LiteralPath $tap -Algorithm SHA256).Hash.ToLowerInvariant()
@@ -55,11 +61,15 @@ function Stop-ExistingVespera([string]$dir) {
     $exe = Join-Path $dir 'Vespera.exe'
     if (Test-Path $exe) {
         try {
-            Start-Process -FilePath $exe -ArgumentList '--quit' -WindowStyle Hidden -Wait -ErrorAction SilentlyContinue | Out-Null
+            $p = Start-Process -FilePath $exe -ArgumentList '--quit' -WindowStyle Hidden -PassThru -ErrorAction SilentlyContinue
+            if ($p) { $null = $p.WaitForExit(5000) }
         } catch {}
     }
-    Start-Sleep -Milliseconds 600
-    Get-Process -Name 'Vespera' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+    Start-Sleep -Milliseconds 400
+    foreach ($procName in @('Vespera', 'Vespera.LockSvc')) {
+        Get-Process -Name $procName -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+    }
+    Start-Sleep -Milliseconds 300
 }
 
 function Find-FirstExisting([string[]]$candidates) {
@@ -138,6 +148,7 @@ function New-PortableRadialConfig([string]$vesperaExe) {
         dwell_ms = 140
         outer_flick_launch = $true
         radius_dip = 138
+        hub_size_pct = 100
         anim_speed = 'snappy'
         glass_opacity = 88
         floating_button = $true
@@ -165,6 +176,9 @@ try {
     New-Item -ItemType Directory -Path $dataDir -Force | Out-Null
 
     if ($FromSource) {
+        if ([string]::IsNullOrWhiteSpace($PSScriptRoot)) {
+            throw 'Cannot use -FromSource when invoked via irm | iex. Clone the repository first and run .\setup.ps1 -FromSource.'
+        }
         Write-Step 'Checking Rust toolchain and MSVC build tools...'
         if (-not (Get-Command cargo -ErrorAction SilentlyContinue)) {
             throw 'Rust (cargo) is not installed. Install it from https://rustup.rs and re-run .\setup.ps1 -FromSource.'
@@ -182,10 +196,35 @@ try {
         }
         Write-Step 'Building static-CRT pinned release binaries from source...'
         & $buildScript
+
+        $stageBin = Join-Path $tempRoot 'src-stage'
+        New-Item -ItemType Directory -Path $stageBin -Force | Out-Null
+        $outRel = if ($env:CARGO_TARGET_DIR) { Join-Path $env:CARGO_TARGET_DIR 'release' } else { Join-Path $PSScriptRoot 'target\release' }
+        Copy-Item (Join-Path $outRel 'Vespera.exe') (Join-Path $stageBin 'Vespera.exe') -Force
+        Copy-Item (Join-Path $outRel 'litewall-lock-svc.exe') (Join-Path $stageBin 'Vespera.LockSvc.exe') -Force
+        Copy-Item (Join-Path $outRel 'litewall_lock_tap.dll') (Join-Path $stageBin 'Vespera.LockTap.dll') -Force
+
+        # Verify pins BEFORE stopping or overwriting the existing installation
+        Test-Sha256Pins $stageBin
         Stop-ExistingVespera $InstallDir
-        Copy-Item (Join-Path $PSScriptRoot 'target\release\Vespera.exe') (Join-Path $InstallDir 'Vespera.exe') -Force
-        Copy-Item (Join-Path $PSScriptRoot 'target\release\litewall-lock-svc.exe') (Join-Path $InstallDir 'Vespera.LockSvc.exe') -Force
-        Copy-Item (Join-Path $PSScriptRoot 'target\release\litewall_lock_tap.dll') (Join-Path $InstallDir 'Vespera.LockTap.dll') -Force
+        foreach ($name in @('Vespera.exe', 'Vespera.LockSvc.exe', 'Vespera.LockTap.dll')) {
+            Copy-Item (Join-Path $stageBin $name) (Join-Path $InstallDir $name) -Force
+        }
+        foreach ($srcDoc in @(
+            'LICENSE',
+            'NOTICE',
+            'README.md',
+            'packaging\rust\RUST_THIRD_PARTY_NOTICES.md',
+            'packaging\rust\THIRD_PARTY_NOTICES.md',
+            'crates\smooth-shapes\LICENSE-MIT',
+            'crates\smooth-shapes\LICENSE-APACHE',
+            'uninstall.ps1'
+        )) {
+            $p = Join-Path $PSScriptRoot $srcDoc
+            if (Test-Path $p) {
+                Copy-Item $p (Join-Path $InstallDir (Split-Path -Leaf $p)) -Force
+            }
+        }
     } else {
         $apiUrl = if ($ReleaseTag -eq 'latest') {
             "https://api.github.com/repos/$Repo/releases/latest"
@@ -200,17 +239,26 @@ try {
         if (-not $zipAsset) {
             throw "Release '$($release.tag_name)' does not contain Vespera-windows-x64.zip. Try .\setup.ps1 -FromSource."
         }
+        if (-not $sumAsset -and -not $AllowUnverified) {
+            throw "Release '$($release.tag_name)' is missing SHA256SUMS.txt. Refusing unverified install (pass -AllowUnverified to override)."
+        }
+
         $zipPath = Join-Path $tempRoot 'Vespera-windows-x64.zip'
         Write-Step "Downloading $($zipAsset.name) ($($release.tag_name))..."
-        Invoke-WebRequest -Uri $zipAsset.browser_download_url -OutFile $zipPath -Headers $headers -UseBasicParsing
+        Invoke-WebRequest -Uri $zipAsset.browser_download_url -OutFile $zipPath -Headers $headers -TimeoutSec 120 -UseBasicParsing
 
         $expectedHashes = @{}
         if ($sumAsset) {
             $sumPath = Join-Path $tempRoot 'SHA256SUMS.txt'
-            Invoke-WebRequest -Uri $sumAsset.browser_download_url -OutFile $sumPath -Headers $headers -UseBasicParsing
+            Invoke-WebRequest -Uri $sumAsset.browser_download_url -OutFile $sumPath -Headers $headers -TimeoutSec 60 -UseBasicParsing
             foreach ($line in Get-Content -LiteralPath $sumPath) {
                 if ($line -match '^\s*([0-9a-fA-F]{64})\s+\*?(.+?)\s*$') {
                     $expectedHashes[$Matches[2]] = $Matches[1].ToLowerInvariant()
+                }
+            }
+            foreach ($req in @('Vespera-windows-x64.zip', 'Vespera.exe', 'Vespera.LockSvc.exe', 'Vespera.LockTap.dll')) {
+                if (-not $expectedHashes.ContainsKey($req) -and -not $AllowUnverified) {
+                    throw "SHA256SUMS.txt is missing required entry '$req'. Refusing unverified install."
                 }
             }
             if ($expectedHashes.ContainsKey('Vespera-windows-x64.zip')) {
@@ -221,7 +269,7 @@ try {
                 Write-Step 'Verified zip SHA-256 checksum.'
             }
         } else {
-            Write-Warning 'SHA256SUMS.txt not present on this release; verifying embedded binary pins only.'
+            Write-Warning 'Installing without SHA256SUMS.txt (-AllowUnverified specified); verifying embedded binary pins only.'
         }
 
         $extractDir = Join-Path $tempRoot 'extract'
@@ -242,55 +290,108 @@ try {
                 }
             }
         }
+
+        # Verify embedded cross-binary pins BEFORE stopping or overwriting the existing install
+        Test-Sha256Pins $binRoot
         Stop-ExistingVespera $InstallDir
         foreach ($name in @('Vespera.exe', 'Vespera.LockSvc.exe', 'Vespera.LockTap.dll')) {
             Copy-Item (Join-Path $binRoot $name) (Join-Path $InstallDir $name) -Force
         }
-        foreach ($doc in @('LICENSE', 'README.md', 'build-identity.json')) {
+        foreach ($doc in @(
+            'LICENSE',
+            'NOTICE',
+            'README.md',
+            'RUST_THIRD_PARTY_NOTICES.md',
+            'THIRD_PARTY_NOTICES.md',
+            'LICENSE-MIT',
+            'LICENSE-APACHE',
+            'build-identity.json'
+        )) {
             $docSrc = Join-Path $binRoot $doc
             if (Test-Path $docSrc) {
                 Copy-Item $docSrc (Join-Path $InstallDir $doc) -Force
             }
         }
+        if (-not [string]::IsNullOrWhiteSpace($PSScriptRoot)) {
+            $uninstSrc = Join-Path $PSScriptRoot 'uninstall.ps1'
+            if (Test-Path $uninstSrc) {
+                Copy-Item $uninstSrc (Join-Path $InstallDir 'uninstall.ps1') -Force
+            }
+        }
     }
 
-    Test-Sha256Pins $InstallDir
     $vesperaExe = Join-Path $InstallDir 'Vespera.exe'
 
     # Optional wallpaper picker on first run if user did not pass -Wallpaper
     $chosenWall = $Wallpaper
     $configPath = Join-Path $dataDir 'config.json'
     if ([string]::IsNullOrWhiteSpace($chosenWall) -and -not (Test-Path $configPath) -and -not $SkipWallpaperPicker -and [Environment]::UserInteractive) {
+        $owner = $null
         try {
             Add-Type -AssemblyName System.Windows.Forms
+            $owner = New-Object System.Windows.Forms.Form
+            $owner.TopMost = $true
+            $owner.StartPosition = 'Manual'
+            $owner.Location = New-Object System.Drawing.Point(-32000, -32000)
+            $owner.Size = New-Object System.Drawing.Size(1, 1)
+            $owner.ShowInTaskbar = $false
+            $owner.Show()
+            $owner.Activate()
             $dlg = New-Object System.Windows.Forms.OpenFileDialog
             $dlg.Title = 'Vespera - Pick a wallpaper (Cancel to choose later in Settings)'
             $dlg.Filter = 'Wallpapers (*.mp4;*.mkv;*.webm;*.mov;*.gif;*.png;*.jpg;*.jpeg)|*.mp4;*.mkv;*.webm;*.mov;*.gif;*.png;*.jpg;*.jpeg|All files (*.*)|*.*'
-            if ($dlg.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {
+            if ($dlg.ShowDialog($owner) -eq [System.Windows.Forms.DialogResult]::OK) {
                 $chosenWall = $dlg.FileName
             }
         } catch {
             Write-Warning "Skipping wallpaper picker: $($_.Exception.Message)"
+        } finally {
+            if ($owner) {
+                $owner.Close()
+                $owner.Dispose()
+            }
         }
     }
 
     if (-not (Test-Path $configPath)) {
-        $kind = 'none'
+        $wallType = 'none'
         $active = $false
         $wallPath = ''
+        $posterPath = ''
         if (-not [string]::IsNullOrWhiteSpace($chosenWall) -and (Test-Path $chosenWall)) {
             $wallPath = (Resolve-Path -LiteralPath $chosenWall).Path
             $ext = [System.IO.Path]::GetExtension($wallPath).ToLowerInvariant()
-            $kind = if ($ext -in @('.mp4', '.mkv', '.webm', '.mov')) { 'video' } elseif ($ext -eq '.gif') { 'gif' } else { 'image' }
-            $active = $true
+            $wallType = if ($ext -in @('.mp4', '.mkv', '.webm', '.mov')) { 'video' } elseif ($ext -eq '.gif') { 'gif' } else { 'image' }
+            if ($wallType -eq 'video') {
+                $posterDir = Join-Path $dataDir 'posters'
+                New-Item -ItemType Directory -Path $posterDir -Force | Out-Null
+                $candPoster = Join-Path $posterDir 'setup-poster.png'
+                $previewJson = Join-Path $tempRoot 'preview.json'
+                try {
+                    & $vesperaExe --preview $wallPath $candPoster $previewJson | Out-Null
+                } catch {}
+                if (Test-Path $candPoster) {
+                    $posterPath = $candPoster
+                    $active = $true
+                } else {
+                    Write-Warning 'Could not generate initial video poster; starting with no active wallpaper. Pick the video inside Vespera Settings.'
+                    $wallType = 'none'
+                    $wallPath = ''
+                    $posterPath = ''
+                    $active = $false
+                }
+            } else {
+                $active = $true
+            }
         }
         $cfg = @{
             schema = 1
             active = $active
-            kind = $kind
+            type = $wallType
             path = $wallPath
+            poster = $posterPath
             fit = 'fill'
-            monitor_mode = 'same'
+            monitor_mode = 'per-monitor'
             rotation = 0
             settings = @{
                 fps_cap = 30
@@ -333,7 +434,7 @@ try {
         $sc = $ws.CreateShortcut($startMenuLnk)
         $sc.TargetPath = $vesperaExe
         $sc.WorkingDirectory = $InstallDir
-        $sc.Description = 'Vespera desktop suite'
+        $sc.Description = 'Vespera desktop environment'
         $sc.Save()
         Write-Step "Created Start Menu shortcut: $startMenuLnk"
     } catch {
@@ -343,10 +444,12 @@ try {
     # Scheduled logon task
     if (-not $NoStartup) {
         try {
+            $userName = [System.Security.Principal.WindowsIdentity]::GetCurrent().Name
             $action = New-ScheduledTaskAction -Execute $vesperaExe -Argument '--autostart' -WorkingDirectory $InstallDir
-            $trigger = New-ScheduledTaskTrigger -AtLogOn -User ([System.Security.Principal.WindowsIdentity]::GetCurrent().Name)
+            $trigger = New-ScheduledTaskTrigger -AtLogOn -User $userName
+            $principal = New-ScheduledTaskPrincipal -UserId $userName -LogonType Interactive -RunLevel Limited
             $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Seconds 0) -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 1)
-            Register-ScheduledTask -TaskName $taskName -Action $action -Trigger $trigger -Settings $settings -Force | Out-Null
+            Register-ScheduledTask -TaskName $taskName -Action $action -Trigger $trigger -Principal $principal -Settings $settings -Force | Out-Null
             Write-Step "Registered logon task '\$taskName'."
         } catch {
             Write-Warning "Could not register scheduled task '\$taskName': $($_.Exception.Message)"
@@ -358,6 +461,12 @@ try {
         Start-Process -FilePath $vesperaExe -WorkingDirectory $InstallDir | Out-Null
     }
 
+    $uninstHint = if (Test-Path (Join-Path $InstallDir 'uninstall.ps1')) {
+        "powershell -ExecutionPolicy Bypass -File `"$(Join-Path $InstallDir 'uninstall.ps1')`""
+    } else {
+        'Run .\uninstall.ps1'
+    }
+
     Write-Host ''
     Write-Host 'Vespera is installed.' -ForegroundColor Green
     Write-Host "  App:       $vesperaExe"
@@ -365,7 +474,7 @@ try {
     Write-Host '  Settings:  Click the Vespera icon or run Vespera.exe --settings'
     Write-Host '  Files:     Run Vespera.exe --files'
     Write-Host '  Hubs:      Press Ctrl+Alt+Space or hover the right-edge hub orbs'
-    Write-Host '  Uninstall: Run .\uninstall.ps1'
+    Write-Host "  Uninstall: $uninstHint"
 } finally {
     if (Test-Path $tempRoot) {
         Remove-Item -LiteralPath $tempRoot -Recurse -Force -ErrorAction SilentlyContinue

@@ -1616,7 +1616,7 @@ mod tests {
             );
         }
 
-        assert!(is_vespera_files_exe_path(r"D:\PC Resahpe\Vespera\app\Vespera.Files.exe"));
+        assert!(is_vespera_files_exe_path(r"C:\Test\Vespera\app\Vespera.Files.exe"));
         assert!(!is_vespera_files_exe_path(r"C:\Windows\explorer.exe"));
     }
 
@@ -1628,7 +1628,7 @@ mod tests {
             "MSEdge".to_string(),
         ];
         assert_eq!(
-            vespera_files_owner_pin(r"D:\PC Resahpe\Vespera\app\Vespera.Files.exe", &pins),
+            vespera_files_owner_pin(r"C:\Test\Vespera\app\Vespera.Files.exe", &pins),
             Some("Microsoft.Windows.Explorer")
         );
         assert_eq!(
@@ -1637,22 +1637,22 @@ mod tests {
         );
         let no_explorer = vec!["Brave".to_string(), "MSEdge".to_string()];
         assert_eq!(
-            vespera_files_owner_pin(r"D:\PC Resahpe\Vespera\app\Vespera.Files.exe", &no_explorer),
+            vespera_files_owner_pin(r"C:\Test\Vespera\app\Vespera.Files.exe", &no_explorer),
             None
         );
         let direct_pin = vec![
             "Brave".to_string(),
-            r"D:\PC Resahpe\Vespera\app\Vespera.Files.exe".to_string(),
+            r"C:\Test\Vespera\app\Vespera.Files.exe".to_string(),
             "Microsoft.Windows.Explorer".to_string(),
         ];
         assert_eq!(
-            vespera_files_owner_pin(r"D:\PC Resahpe\Vespera\app\Vespera.Files.exe", &direct_pin),
-            Some(r"D:\PC Resahpe\Vespera\app\Vespera.Files.exe")
+            vespera_files_owner_pin(r"C:\Test\Vespera\app\Vespera.Files.exe", &direct_pin),
+            Some(r"C:\Test\Vespera\app\Vespera.Files.exe")
         );
         // Unified Vespera.exe --files carries AUMID "Vespera.Files" and also groups under Explorer.
         assert_eq!(
             vespera_files_owner_pin_for(
-                r"D:\PC Resahpe\Vespera\app\Vespera.exe",
+                r"C:\Test\Vespera\app\Vespera.exe",
                 "Vespera.Files",
                 &pins
             ),
@@ -1660,7 +1660,7 @@ mod tests {
         );
         assert_eq!(
             vespera_files_owner_pin_for(
-                r"D:\PC Resahpe\Vespera\app\Vespera.exe",
+                r"C:\Test\Vespera\app\Vespera.exe",
                 "",
                 &pins
             ),

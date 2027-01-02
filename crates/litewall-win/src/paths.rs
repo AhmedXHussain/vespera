@@ -579,7 +579,7 @@ mod tests {
 
         let src_poster = src.join("posters").join("poster-1.png");
         let missing_poster = src.join("posters").join("missing.png");
-        let external_media = r"D:\PC Resahpe\LiteWallpaper\wallpapers\nebula.mp4";
+        let external_media = r"C:\Test\Vespera\wallpapers\nebula.mp4";
         let mut cfg = Json::object();
         cfg.set("poster", src_poster.to_string_lossy().to_string());
         cfg.set("missing", missing_poster.to_string_lossy().to_string());

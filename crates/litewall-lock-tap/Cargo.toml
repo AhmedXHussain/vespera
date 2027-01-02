@@ -3,6 +3,10 @@ name = "litewall-lock-tap"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Optional in-process lock screen XAML helper library for Vespera"
 
 [lib]
 name = "litewall_lock_tap"
@@ -10,7 +14,7 @@ crate-type = ["cdylib"]
 path = "src/lib.rs"
 
 [dependencies]
-windows-core = "0.62.2"
+windows-core.workspace = true
 windows = { workspace = true, features = [
     "std",
     "Win32_Foundation",

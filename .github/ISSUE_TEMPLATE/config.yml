@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security Vulnerability Report
+    url: https://github.com/AhmedXHussain/vespera/security/advisories/new
+    about: Please report security vulnerabilities privately through GitHub Security Advisories.
+  - name: Community Discussions
+    url: https://github.com/AhmedXHussain/vespera/discussions
+    about: Ask questions, share themes/setups, or discuss ideas with the community.

@@ -3,6 +3,10 @@ name = "litewall-ui"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Offline media analysis, preview generation, and uninstall CLI helpers for Vespera"
 
 [lib]
 path = "src/lib.rs"
@@ -11,7 +15,7 @@ path = "src/lib.rs"
 litewall-core = { workspace = true, features = ["windows-errors"] }
 litewall-win = { workspace = true }
 litewall-media = { workspace = true }
-windows-core = "0.62.2"
+windows-core.workspace = true
 windows = { workspace = true, features = [
   "std",
   "Win32_Foundation",

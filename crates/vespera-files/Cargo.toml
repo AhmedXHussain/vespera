@@ -5,6 +5,8 @@ edition.workspace = true
 rust-version.workspace = true
 authors.workspace = true
 license.workspace = true
+repository.workspace = true
+description = "Native multi-tab Windows file explorer with NTFS compression and duplicate finder for Vespera"
 
 [lib]
 path = "src/lib.rs"

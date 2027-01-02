@@ -1,7 +1,7 @@
 [package]
 name = "smooth-platform"
 description = "Everything Vespera Shell asks of Windows, one module per feature"
-repository = "https://github.com/AhmedXHussain/vespera"
+repository.workspace = true
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -17,3 +17,6 @@ windows.workspace = true
 windows-core.workspace = true
 windows-collections.workspace = true
 windows-future.workspace = true
+
+[lints]
+workspace = true

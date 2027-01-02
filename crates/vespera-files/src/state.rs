@@ -1764,7 +1764,7 @@ mod tests {
 
     #[test]
     fn cli_parsing_handles_all_modes() {
-        let home = PathBuf::from(r"C:\Users\Ahmed");
+        let home = PathBuf::from(r"C:\Users\Test");
         assert_eq!(
             parse_cli_args_with(&[s("Vespera.Files.exe")], home.clone(), |_| true, |_| false),
             CliAction::OpenDir(home.clone())
@@ -2065,8 +2065,8 @@ mod tests {
 
     #[test]
     fn this_pc_mode_defaults_title_and_transitions_cleanly() {
-        let mut st = ExplorerState::new(PathBuf::from(r"C:\Users\Ahmed"));
-        let idx = st.new_tab_this_pc(PathBuf::from(r"C:\Users\Ahmed"));
+        let mut st = ExplorerState::new(PathBuf::from(r"C:\Users\Test"));
+        let idx = st.new_tab_this_pc(PathBuf::from(r"C:\Users\Test"));
         assert_eq!(idx, 1);
         assert_eq!(st.active().mode, TabMode::ThisPc);
         assert_eq!(st.active().title, "This PC");

@@ -1,6 +1,5 @@
 [workspace]
 resolver = "2"
-exclude = ["linux"]
 members = [
     "crates/litewall-core",
     "crates/litewall-win",
@@ -26,6 +25,7 @@ edition = "2021"
 rust-version = "1.90"
 license = "GPL-3.0-only"
 authors = ["Vespera Contributors"]
+repository = "https://github.com/AhmedXHussain/vespera"
 
 [workspace.dependencies]
 litewall-core = { path = "crates/litewall-core" }

@@ -272,7 +272,6 @@ def main() -> int:
         type=pathlib.Path,
         default=pathlib.Path(
             os.environ.get("VESPERA_CURSOR_SOURCE_DIR")
-            or os.environ.get("LITEWALL_CURSOR_SOURCE_DIR")
             or DEFAULT_SOURCE_DIR
         ),
         help="Directory containing the 8 source cursor ZIP archives.",

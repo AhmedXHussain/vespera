@@ -3,6 +3,10 @@ name = "litewall-taskbar-tap"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Optional taskbar visual composition helper library for Vespera"
 
 [lib]
 name = "litewall_taskbar_tap"
@@ -10,7 +14,7 @@ crate-type = ["cdylib"]
 path = "src/lib.rs"
 
 [dependencies]
-windows-numerics = "0.3"
+windows-numerics.workspace = true
 windows = { workspace = true, features = [
   "std",
   "Foundation",

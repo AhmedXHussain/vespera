@@ -1,9 +1,12 @@
 [package]
 name = "smooth-motion"
 description = "Interruptible springs and motion tokens for Vespera"
-repository = "https://github.com/AhmedXHussain/vespera"
+repository.workspace = true
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 authors.workspace = true
 license = "MIT OR Apache-2.0"
+
+[lints]
+workspace = true

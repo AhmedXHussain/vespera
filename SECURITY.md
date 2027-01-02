@@ -27,7 +27,12 @@ Builds published without a trusted Authenticode certificate are unsigned. Always
    Get-FileHash .\Vespera-windows-x64.zip -Algorithm SHA256
    Get-Content .\SHA256SUMS.txt
    ```
-2. `setup.ps1` checks `SHA256SUMS.txt` and verifies that `Vespera.LockSvc.exe` embeds the exact SHA-256 hash of `Vespera.LockTap.dll`, and that `Vespera.exe` embeds the exact SHA-256 hashes of both helper binaries.
+2. Verify GitHub Actions build provenance attestation (requires GitHub CLI `gh`):
+   ```powershell
+   gh attestation verify Vespera-windows-x64.zip -R AhmedXHussain/vespera
+   gh attestation verify Vespera.exe -R AhmedXHussain/vespera
+   ```
+3. `setup.ps1` fails closed if `SHA256SUMS.txt` is missing or invalid, and verifies that `Vespera.LockSvc.exe` embeds the exact SHA-256 hash of `Vespera.LockTap.dll`, and that `Vespera.exe` embeds the exact SHA-256 hashes of both helper binaries before overwriting an existing installation.
 
 ## System Safety
 

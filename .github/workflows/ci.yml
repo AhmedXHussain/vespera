@@ -13,11 +13,25 @@ jobs:
   build-and-test:
     runs-on: windows-2022
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
+      - name: Validate PowerShell scripts syntax
+        shell: pwsh
+        run: |
+          $scripts = @('setup.ps1', 'uninstall.ps1', 'tools/vespera/build-release.ps1')
+          foreach ($s in $scripts) {
+            $tokens = $null
+            $errs = $null
+            [void][System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path $s).Path, [ref]$tokens, [ref]$errs)
+            if ($errs.Count -gt 0) {
+              $errs | ForEach-Object { Write-Error "$s`: $($_.Message)" }
+              throw "PowerShell syntax error in $s"
+            }
+          }
+          Write-Host "Validated PowerShell syntax for $($scripts -join ', ')"
       - name: Workspace clippy lints
         shell: pwsh
         run: cargo clippy --workspace --all-targets -- -D warnings
@@ -47,11 +61,27 @@ jobs:
             }
             Copy-Item $src (Join-Path $out $entry.dst) -Force
           }
-          Copy-Item 'LICENSE','README.md' $out -Force
+          $docs = @(
+            'LICENSE',
+            'NOTICE',
+            'README.md',
+            'packaging/rust/RUST_THIRD_PARTY_NOTICES.md',
+            'packaging/rust/THIRD_PARTY_NOTICES.md',
+            'crates/smooth-shapes/LICENSE-MIT',
+            'crates/smooth-shapes/LICENSE-APACHE'
+          )
+          foreach ($d in $docs) {
+            Copy-Item $d (Join-Path $out (Split-Path -Leaf $d)) -Force
+          }
+          $cargoToml = Get-Content -Raw 'Cargo.toml'
+          if ($cargoToml -notmatch '(?m)^version\s*=\s*"([^"]+)"') {
+            throw 'Could not parse [workspace.package].version from Cargo.toml'
+          }
+          $ver = $Matches[1]
           $commit = (git rev-parse HEAD).Trim()
           $identity = @{
             product = 'Vespera'
-            version = '1.0.0'
+            version = $ver
             commit = $commit
             channel = 'release'
             architecture = 'x64'
@@ -67,12 +97,12 @@ jobs:
             "$((Get-FileHash -LiteralPath (Join-Path $out 'Vespera.LockTap.dll') -Algorithm SHA256).Hash.ToLowerInvariant())  Vespera.LockTap.dll"
           )
           [System.IO.File]::WriteAllText("$pkgDir/SHA256SUMS.txt", ($lines -join "`n") + "`n", [System.Text.UTF8Encoding]::new($false))
-          Write-Host 'Packaged Vespera-windows-x64.zip and SHA256SUMS.txt'
-      - uses: actions/upload-artifact@v4
-        if: always()
+          Write-Host "Packaged Vespera-windows-x64.zip (v$ver) and SHA256SUMS.txt"
+      - uses: actions/upload-artifact@v7
+        if: success()
         with:
           name: vespera-package
-          if-no-files-found: warn
+          if-no-files-found: error
           path: |
             target/ci-package/Vespera-windows-x64.zip
             target/ci-package/SHA256SUMS.txt

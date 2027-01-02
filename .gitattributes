@@ -1,2 +1,7 @@
-# Raw measurement hashes refer to exact captured bytes, including line endings.
-experiments/evidence/** -text -whitespace
+* text=auto eol=lf
+*.cmd text eol=crlf
+*.bat text eol=crlf
+*.png binary
+*.jpg binary
+*.ico binary
+*.pak binary

@@ -3,6 +3,10 @@ name = "litewall-runtime"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Wallpaper playback, adaptive theming, and overlay runtime controller for Vespera"
 
 [lib]
 path = "src/lib.rs"

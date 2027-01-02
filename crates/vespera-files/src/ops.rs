@@ -2961,12 +2961,12 @@ mod tests {
     #[test]
     fn copy_path_formatting_terminal_dir_and_drop_effect_packing() {
         let formatted = format_copy_paths(&[
-            PathBuf::from(r"C:\Users\Ahmed\a.txt"),
+            PathBuf::from(r"C:\Users\Test\a.txt"),
             PathBuf::from(r"\\?\D:\My Folder\b.png"),
         ]);
         assert_eq!(
             formatted,
-            "\"C:\\Users\\Ahmed\\a.txt\"\r\n\"D:\\My Folder\\b.png\""
+            "\"C:\\Users\\Test\\a.txt\"\r\n\"D:\\My Folder\\b.png\""
         );
 
         assert_eq!(sanitize_terminal_dir(Path::new(r"C:\")), r"C:\.");
