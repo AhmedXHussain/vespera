@@ -16,7 +16,7 @@ default = []
 windows-errors = ["dep:windows-core"]
 
 [dependencies.windows-core]
-version = "0.62.2"
+version = "0.101.0"
 optional = true
 
 [lints]
